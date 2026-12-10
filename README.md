@@ -1,4 +1,4 @@
-# Control de asistencia biométrico escolar
+# Control de asistencia biométrico
 
 [![CI](https://github.com/mchiroyl/presencia-biometric-attendance/actions/workflows/ci.yml/badge.svg)](https://github.com/mchiroyl/presencia-biometric-attendance/actions/workflows/ci.yml)
 
