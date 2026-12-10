@@ -12,7 +12,7 @@ El token de Actions tiene únicamente permiso de lectura, las acciones están fi
 
 Estado actualizado: 10 de octubre de 2026. La instalación actual ejecuta SQL Server Express, NestJS/TypeORM, React compilado servido por Nginx y el puente Python/libfprint en Docker. El puente C# permanece como alternativa histórica; no interviene en este arranque. El sistema de producción utiliza el lector real y mantiene la simulación deshabilitada.
 
-## Arranque en esta computadora
+## Arranque
 
 Mantenga Docker Desktop abierto. En PowerShell ejecute, en este orden:
 
