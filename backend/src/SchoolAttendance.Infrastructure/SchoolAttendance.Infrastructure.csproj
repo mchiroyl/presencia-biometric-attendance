@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Persistence\Sql\*.sql" />
+    <EmbeddedResource Include="Persistence/Sql/*.sql" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\SchoolAttendance.Domain\SchoolAttendance.Domain.csproj" />
