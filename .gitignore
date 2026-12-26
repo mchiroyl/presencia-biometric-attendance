@@ -18,6 +18,8 @@ bridge/bin/
 bridge/obj/
 bridge/tests/bin/
 bridge/tests/obj/
+**/bin/
+**/obj/
 bridge/lib/*.dll
 docs/evidence/*.secret.*
 # Evidencias de ejecución pueden contener nombres, rutas y datos personales.
@@ -31,3 +33,9 @@ backups/
 test-results/
 playwright-report/
 *.log
+__pycache__/
+*.pyc
+# Herramienta local de auditoría UI (no pertenece al código fuente del proyecto)
+.github/skills/impeccable/
+.github/agents/impeccable*.agent.md
+.github/hooks/impeccable.json

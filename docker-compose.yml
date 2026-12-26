@@ -6,7 +6,7 @@ services:
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Ejecute npm run setup primero}
     ports:
-      - "127.0.0.1:1433:1433"
+      - "127.0.0.1:${SQL_HOST_PORT:-1433}:1433"
     volumes:
       - school-sql-data:/var/opt/mssql
     healthcheck:

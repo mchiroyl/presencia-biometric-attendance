@@ -1,4 +1,4 @@
-# Inicio normal: hardware real, nunca activa simulación. No instala drivers ni SDK.
+# Inicio normal: hardware real, nunca activa simulación. Backend ASP.NET Core 8.
 param([string]$DPUruNetPath = '')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -13,8 +13,8 @@ if (!(Test-Path -LiteralPath $dotnetPath)) { $dotnetPath = (Get-Command dotnet).
 $nodePath = (Get-Command node).Source
 & docker compose up -d --wait
 if ($LASTEXITCODE -ne 0) { throw 'SQL Server no disponible' }
-& npm.cmd run build -w backend
-if ($LASTEXITCODE -ne 0) { throw 'Backend no compilado' }
+& $dotnetPath build backend/src/SchoolAttendance.Api/SchoolAttendance.Api.csproj
+if ($LASTEXITCODE -ne 0) { throw 'Backend ASP.NET Core 8 no compilado' }
 $buildArguments = @('build','bridge/SchoolBridge.csproj')
 if ($DPUruNetPath) {
     $sdkFile = (Resolve-Path -LiteralPath $DPUruNetPath).Path
@@ -25,11 +25,18 @@ if ($DPUruNetPath) {
 if ($LASTEXITCODE -ne 0) { throw 'Puente no compilado' }
 $owned = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 $previousSimulation = $env:ALLOW_SIMULATION
+$previousUrls = $env:ASPNETCORE_URLS
+$previousEnv = $env:ASPNETCORE_ENVIRONMENT
 try {
     $env:ALLOW_SIMULATION = 'false'
-    $apiFile = Join-Path $projectRoot 'backend/dist/main.js'
-    $api = Start-Process $nodePath -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logPath 'local-api.txt') -RedirectStandardError (Join-Path $logPath 'local-api-error.txt')
-    $owned.Add($api); $env:ALLOW_SIMULATION = $previousSimulation
+    $env:ASPNETCORE_URLS = 'http://127.0.0.1:3000'
+    $env:ASPNETCORE_ENVIRONMENT = 'Development'
+    $apiFile = Join-Path $projectRoot 'backend/src/SchoolAttendance.Api/bin/Debug/net8.0/SchoolAttendance.Api.dll'
+    $api = Start-Process $dotnetPath -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend/src/SchoolAttendance.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logPath 'local-api.txt') -RedirectStandardError (Join-Path $logPath 'local-api-error.txt')
+    $owned.Add($api)
+    $env:ALLOW_SIMULATION = $previousSimulation
+    $env:ASPNETCORE_URLS = $previousUrls
+    $env:ASPNETCORE_ENVIRONMENT = $previousEnv
     $viteFile = Join-Path $projectRoot 'node_modules/vite/bin/vite.js'
     $web = Start-Process $nodePath -ArgumentList @("`"$viteFile`"") -WorkingDirectory (Join-Path $projectRoot 'frontend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logPath 'local-web.txt') -RedirectStandardError (Join-Path $logPath 'local-web-error.txt')
     $owned.Add($web)
@@ -48,8 +55,12 @@ try {
     }
     if (!$ready) { throw 'No se pudo verificar el inicio sin simulacion' }
     @{api=$api.Id;frontend=$web.Id;bridge=$bridge.Id} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logPath 'local-processes.json')
-    Write-Host 'Sistema iniciado sin simulacion: http://127.0.0.1:5173'
+    Write-Host 'Sistema iniciado sin simulacion: http://127.0.0.1:5173 (Swagger: http://127.0.0.1:3000/swagger)'
 } catch {
     foreach ($process in $owned) { if (!$process.HasExited) { Stop-Process -Id $process.Id -Force } }
     throw
-} finally { $env:ALLOW_SIMULATION = $previousSimulation }
+} finally {
+    $env:ALLOW_SIMULATION = $previousSimulation
+    $env:ASPNETCORE_URLS = $previousUrls
+    $env:ASPNETCORE_ENVIRONMENT = $previousEnv
+}

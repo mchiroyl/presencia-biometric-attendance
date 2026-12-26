@@ -6,8 +6,7 @@ services:
     image: school-api:latest
     build:
       context: .
-      dockerfile: docker/node.Dockerfile
-      target: api
+      dockerfile: docker/api.Dockerfile
     environment:
       CONTAINERIZED: 'true'
       SQL_HOST: sqlserver
@@ -25,7 +24,7 @@ services:
       DEVICE_ID: ${DEVICE_ID}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       SCHOOL_TIMEZONE: ${SCHOOL_TIMEZONE}
-    command: ['node', 'backend/dist/database/init.js']
+    command: ['--init-db']
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -34,9 +33,11 @@ services:
     image: school-api:latest
     build:
       context: .
-      dockerfile: docker/node.Dockerfile
-      target: api
+      dockerfile: docker/api.Dockerfile
     environment:
+      ASPNETCORE_URLS: http://+:3000
+      ASPNETCORE_ENVIRONMENT: Production
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-true}
       CONTAINERIZED: 'true'
       SQL_HOST: sqlserver
       SQL_PORT: '1433'
@@ -57,7 +58,7 @@ services:
       db-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ['CMD', 'dotnet', 'SchoolAttendance.Api.dll', '--healthcheck']
       interval: 10s
       timeout: 5s
       retries: 12

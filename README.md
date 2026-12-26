@@ -1,171 +1,143 @@
-# Control de asistencia biométrico
+# Control de asistencia biométrico escolar — Presencia
 
 [![CI](https://github.com/mchiroyl/presencia-biometric-attendance/actions/workflows/ci.yml/badge.svg)](https://github.com/mchiroyl/presencia-biometric-attendance/actions/workflows/ci.yml)
 
-## Integración continua
+Sistema de control de asistencia biométrico con **backend en ASP.NET Core 8**, **Clean Architecture**, **Entity Framework Core 8**, **Inyección de Dependencias nativa**, **Stored Procedures en SQL Server 2022**, **Middlewares globales**, **Swagger/OpenAPI** y frontend **React + Vite**.
 
-GitHub Actions ejecuta `.github/workflows/ci.yml` en cada push, pull request hacia `main` y ejecución manual. Comprueba las pruebas unitarias del backend y frontend, la compilación y la autorización del puente Python. Un segundo trabajo levanta SQL Server Express temporal, aplica las migraciones y ejecuta las pruebas de integración de la API y la base de datos.
+## Arquitectura
 
-El CI genera un `.env` desechable con secretos aleatorios. La contraseña SQL publicada en el workflow corresponde exclusivamente al contenedor temporal de pruebas; nunca se debe usar en una instalación real. No requiere secretos de GitHub ni acceso a datos locales. Las pruebas de integración utilizan datos sintéticos y simulación de prueba, sin cambiar la configuración de producción. El workflow no valida capturas físicas, LED, reconexión USB ni enrolamiento con una persona real; estas comprobaciones se realizan localmente según `docs/HARDWARE.md` y `docs/PRUEBAS.md`.
+```text
+React / Nginx (:5173)  ──JWT Bearer──►  ASP.NET Core 8 Web API (:3000)  ──EF Core 8 + SPs──►  SQL Server Express 2022 (:1433)
+React (:5173)          ──WebSocket──►   Puente Biométrico C# / Python (:8080) ──X-Device-Token + HMAC──►  ASP.NET Core 8 API
+```
 
-El token de Actions tiene únicamente permiso de lectura, las acciones están fijadas a un commit y las credenciales de checkout no se conservan. El workflow no despliega ni publica archivos de configuración, datos o respaldos.
+### Solución .NET 8 (`backend/SchoolAttendance.sln`)
+- `SchoolAttendance.Domain`: Entidades, excepciones tipadas, interfaces de repositorio y políticas puras (`SchedulePolicy`, `AttendancePolicy`, `TemplateFormatValidator`).
+- `SchoolAttendance.Application`: Casos de uso/servicios (`AuthService`, `AdminService`, `AttendanceService`, `BiometricService`, `ReportService`), DTOs, validadores **FluentValidation** y registro DI (`AddApplication`).
+- `SchoolAttendance.Infrastructure`: `SchoolAttendanceDbContext` (EF Core 8), migraciones idempotentes, **3 Stored Procedures** en SQL Server, criptografía interoperable (`scrypt`, `AES-256-GCM`, `HMAC-SHA256`, `JWT HS256`), normalización segura de fotos (`SkiaSharp`) y `DatabaseInitializer`.
+- `SchoolAttendance.Api`: Controladores REST, middlewares (`GlobalExceptionMiddleware`, `SecurityHeadersMiddleware`), filtros de autorización (`[AdminOnly]`, `[DeviceOnly]`), Rate Limiting nativo y **Swagger** en desarrollo (`/swagger`).
+- `SchoolAttendance.UnitTests` y `SchoolAttendance.IntegrationTests`: Pruebas automatizadas con **xUnit** y `WebApplicationFactory<Program>`.
 
-Estado actualizado: 10 de octubre de 2026. La instalación actual ejecuta SQL Server Express, NestJS/TypeORM, React compilado servido por Nginx y el puente Python/libfprint en Docker. El puente C# permanece como alternativa histórica; no interviene en este arranque. El sistema de producción utiliza el lector real y mantiene la simulación deshabilitada.
+### Stored Procedures y Modelo de datos (SQL Server 2022)
 
-## Arranque
+Todo el T-SQL vive como **fuente única de verdad** en archivos `.sql` embebidos en EF Core 8 (`backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/`):
 
-Mantenga Docker Desktop abierto. En PowerShell ejecute, en este orden:
+- [01_Schema_Tables_Keys_Constraints.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/01_Schema_Tables_Keys_Constraints.sql): tablas, llaves primarias (`PK`), foráneas (`FK` con `ON DELETE CASCADE` donde aplica), `CHECK`, `UNIQUE`, `SEQUENCE` (`employee_code_sequence`) y `TRIGGER` (`TR_employees_code_immutable`).
+- [02_Indexes_Reporting.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/02_Indexes_Reporting.sql): índice de cobertura `IX_attendance_schoolDate_covering` con `INCLUDE`.
+- [03_SP_Attendance_RegisterMark.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/03_SP_Attendance_RegisterMark.sql): transacción `SERIALIZABLE` con `UPDLOCK, ROWLOCK, HOLDLOCK`, `TRY/CATCH` + `XACT_ABORT ON`, idempotencia por `captureId`, intervalo mínimo y alternancia estricta `IN`/`OUT`.
+- [04_SP_Reports_AttendanceSummaryByEmployee.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/04_SP_Reports_AttendanceSummaryByEmployee.sql): métricas consolidadas de asistencia y puntualidad por empleado en un rango de fechas.
+- [05_SP_Reports_DailyPunctualityTrend.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/05_SP_Reports_DailyPunctualityTrend.sql): tendencia diaria de asistencia, entradas a tiempo, llegadas tarde/muy tarde y salidas anticipadas.
 
-~~~powershell
-Set-Location -LiteralPath 'D:\UMG\SEMINARIO DE TECNOLGIAS\proyecto_eddy\Sistema de Control de Asistencia Biométrico Escolar'
-powershell -ExecutionPolicy Bypass -File '.\scripts\start-docker.ps1' -Usb
-~~~
+```mermaid
+erDiagram
+    EMPLOYEES ||--o| BIOMETRICS : "tiene plantilla (CASCADE)"
+    EMPLOYEES ||--o{ ATTENDANCE : "registra marcajes"
+    EMPLOYEES ||--o{ ENROLLMENT_TICKETS : "autoriza enrolamiento (CASCADE)"
+    ADMIN_USERS ||--o{ ENROLLMENT_TICKETS : "emite ticket"
 
-Abra [Presencia](http://localhost:5173). Salud de API: [localhost:3000/health](http://localhost:3000/health). WebSocket: ws://127.0.0.1:8080. El script compila, inicia los servicios, aplica migraciones y activa el supervisor de reconexión USB. Consulte [preparación del lector](docs/HARDWARE.md) antes del primer arranque en una computadora nueva.
+    ADMIN_USERS {
+        uniqueidentifier id PK
+        datetime2 createdAt
+        nvarchar email UK
+        nvarchar passwordHash
+        bit active
+        int tokenVersion
+    }
 
-Sin -Usb se inicia el diagnóstico Docker sin acceso al lector. Este modo bloquea capturas y no simula hardware. No ejecute scripts desde C:\Windows\system32 usando rutas relativas al proyecto.
+    SCHOOL_CONFIG {
+        int id PK
+        nvarchar name
+        nvarchar timeZone
+    }
 
-## Primera instalación después de clonar desde GitHub
+    EMPLOYEES {
+        uniqueidentifier id PK
+        datetime2 createdAt
+        nvarchar code UK
+        nvarchar fullName
+        nvarchar position
+        bit active
+        nvarchar consentSignature
+        datetime2 consentSignedAt
+        nvarchar consentVersion
+        nvarchar scheduledExit
+        bit hasPhoto
+        nvarchar encryptedPhoto
+    }
 
-Estos pasos son para una instalación nueva en Windows desde el repositorio oficial de Presencia.
+    BIOMETRICS {
+        uniqueidentifier id PK
+        datetime2 createdAt
+        uniqueidentifier employeeId FK,UK
+        nvarchar encryptedFmd
+        nvarchar format
+        nvarchar mode
+    }
 
-### 1. Instalar y comprobar requisitos
+    ATTENDANCE {
+        uniqueidentifier id PK
+        datetime2 createdAt
+        bigint sequence UK
+        uniqueidentifier employeeId FK
+        uniqueidentifier captureId UK
+        nvarchar deviceId
+        datetime2 capturedAt
+        date schoolDate
+        nvarchar direction
+        nvarchar mode
+        nvarchar trafficLight
+        nvarchar scheduledExit
+        int deviationMinutes
+    }
 
-Instale Git, Node.js >=22.12 y Docker Desktop con motor WSL2 y contenedores Linux. Abra Docker Desktop y espere a que el motor esté disponible. No necesita instalar SQL Server, NestJS o el SDK HID por separado: los servicios se construyen en Docker.
+    ENROLLMENT_TICKETS {
+        uniqueidentifier id PK
+        datetime2 createdAt
+        uniqueidentifier employeeId FK
+        nvarchar tokenHash UK
+        uniqueidentifier adminId FK
+        int adminVersion
+        datetime2 expiresAt
+        datetime2 usedAt
+    }
+```
 
-~~~powershell
-git --version
-node --version
-npm --version
-docker version
-docker compose version
-~~~
+## Arranque con Docker (sin lector físico)
 
-Para lectura física necesita Ubuntu en WSL2 y usbipd-win. En PowerShell administrador, si todavía no tiene Ubuntu:
+Mantenga Docker Desktop abierto y ejecute en PowerShell:
 
-~~~powershell
-wsl --install -d Ubuntu
-~~~
-
-Si Windows solicita reiniciar, hágalo antes de continuar. Abra Ubuntu y complete la creación del usuario Linux. Compruebe que Ubuntu figure con VERSION 2 en:
-
-~~~powershell
-wsl --list --verbose
-wsl -d Ubuntu -- uname -r
-~~~
-
-La instalación actual de los scripts espera una distribución llamada Ubuntu. Si usa otra distribución debe adaptar los scripts; no basta con cambiar el nombre de una carpeta. Preparación de las utilidades que usa el script:
-
-~~~powershell
-wsl -d Ubuntu -u root -- apt-get update
-wsl -d Ubuntu -u root -- apt-get install -y python3 udev
-~~~
-
-### 2. Clonar e instalar dependencias de preparación
-
-En una terminal normal, clone en su carpeta de usuario y entre al proyecto:
-
-~~~powershell
-Set-Location -LiteralPath $env:USERPROFILE
-git clone "https://github.com/mchiroyl/presencia-biometric-attendance.git" presencia
-Set-Location -LiteralPath '.\presencia'
-npm ci
-npm run setup
-~~~
-
-npm run setup crea un único .env privado con contraseñas y claves aleatorias; no imprime sus valores. No copie .env.example como configuración operativa: contiene marcadores sin secretos válidos. No suba .env, fotografías o volcados SQL a GitHub.
-
-Si setup informa Configuración local existente, ya tiene archivos privados de una instalación: no los borre ni regenere para continuar. El script protege la configuración y las claves de cifrado. En esta computadora ya existe .env y no debe ejecutarse setup otra vez.
-
-### 3. Elegir arranque con o sin lector
-
-**Sin lector:** puede entrar a Administración y consultar registros. Desde la raíz del clon:
-
-~~~powershell
+```powershell
 powershell -ExecutionPolicy Bypass -File '.\scripts\start-docker.ps1'
-~~~
+```
 
-La captura estará bloqueada, sin simulación. Conectar luego el lector no añade por sí solo el montaje USB a este contenedor: debe preparar la autorización y ejecutar el arranque con -Usb.
+- Interfaz web: [http://localhost:5173](http://localhost:5173)
+- API / Health: [http://localhost:3000/health](http://localhost:3000/health)
+- Verificación Docker (solo lectura): `node scripts/check-docker.cjs`
 
-**Con lector real:** conecte una sola unidad U.are.U 4500 (05ba:000a). En PowerShell administrador instale USB/IP y autorice la unidad conectada:
+Para habilitar el lector físico U.are.U 4500 en WSL2/Docker agregue `-Usb` (`.\scripts\start-docker.ps1 -Usb`). Sin `-Usb` la simulación permanece deshabilitada (`ALLOW_SIMULATION=false`) y las capturas se bloquean de forma segura.
 
-~~~powershell
-winget install --interactive --exact dorssel.usbipd-win
-& 'C:\Program Files\usbipd-win\usbipd.exe' list
-& 'C:\Program Files\usbipd-win\usbipd.exe' bind --hardware-id 05ba:000a
-~~~
+## Desarrollo local y pruebas
 
-La instalación de usbipd-win se realiza una vez. Si ya está instalado, omita winget. Una unidad nueva puede requerir otro bind aunque sea de la misma marca/modelo. La ruta absoluta evita el error de PATH en una terminal abierta antes de instalar. No comparta la cámara ni otros dispositivos.
+```powershell
+npm run build             # Compila solución .NET 8 y frontend Vite
+npm test                  # Pruebas unitarias .NET 8 (xUnit) + frontend (Vitest)
+npm run db:init           # Crea BD, aplica migraciones EF Core, Stored Procedures y permisos mínimos
+npm run test:integration  # Pruebas de integración ASP.NET Core 8 + SQL Server real + Stored Procedures
+powershell -ExecutionPolicy Bypass -File '.\scripts\test-local.ps1' -SkipInstall   # Incluye Playwright E2E con puente C# en modo --simulate
+```
 
-Desde la raíz del clon, en PowerShell normal:
+Swagger está disponible en `http://127.0.0.1:3000/swagger` al iniciar localmente con `.\scripts\start-local.ps1`.
 
-~~~powershell
-powershell -ExecutionPolicy Bypass -File '.\scripts\start-docker.ps1' -Usb
-~~~
+> **Importante:** No use `docker compose down -v` si desea conservar la base de datos SQL Server (`school-sql-data`). El archivo `.env` privado contiene las credenciales locales y nunca debe subirse a Git.
 
-El comando construye las imágenes, prepara USB/IP y permisos antes del montaje, inicializa SQL y aplica migraciones, levanta web/API/puente y comprueba disponibilidad real. El primer build descarga dependencias y tarda más; necesita Internet y espacio disponible. No elimina la base ni reemplaza las cuentas existentes.
+## Interfaz web y Reportes
 
-### 4. Abrir e ingresar
+El frontend fue auditado y refinado siguiendo los criterios de **Impeccable** (escala tipográfica legible, contraste WCAG AA, controles `<select>`/`<input type="file">` unificados, `tabular-nums` en métricas y reloj, y responsividad móvil). Incluye la nueva pestaña **Reportes** con KPIs de puntualidad, resumen por empleado, tendencia diaria y exportación CSV (incluyendo semáforo y minutos de desviación).
 
-Abra [http://localhost:5173](http://localhost:5173). Abra el .env raíz con su editor local para consultar BOOTSTRAP_ADMIN_EMAIL y BOOTSTRAP_ADMIN_PASSWORD. No los publique en capturas. Tras cambiar la contraseña desde Administración use la nueva: editar bootstrap no cambia cuentas ya almacenadas en SQL.
+## Documentación adicional
 
-Resultado esperado: web, API, SQL y puente Healthy; db-init Exited es normal porque finalizó la inicialización. Para captura, además debe mostrarse Lector conectado y disponible. Healthy por sí solo no acredita lector ni captura.
-
-### 5. Arranques posteriores con un solo comando
-
-Mantenga Docker Desktop abierto. Desde cualquier carpeta, use la ruta absoluta del clon; por ejemplo si clonó en su carpeta de usuario:
-
-~~~powershell
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\presencia\scripts\start-docker.ps1" -Usb
-~~~
-
-El lector debe estar conectado y autorizado para -Usb. Quite -Usb para iniciar sin hardware. Después de reiniciar Windows, ejecute otra vez el arranque; el supervisor USB no está instalado como tarea automática de inicio de sesión.
-
-## Errores que aparecieron y solución
-
-| Mensaje o estado | Causa comprobada | Acción |
-|---|---|---|
-| El argumento scripts/start-docker.ps1 no existe | Terminal situada en system32, fuera del proyecto | Entrar al clon o utilizar ruta absoluta del script |
-| usbipd no se reconoce | La terminal conserva el PATH anterior a instalar | Abrir otra terminal o usar la ruta completa de usbipd.exe |
-| invalid mount config: /dev/bus/usb no existe | Se intentó iniciar el puente antes de adjuntar USB a WSL | Usar el script actualizado con -Usb, que prepara el bus antes de compose up |
-| Lector no conectado y registro Persisted | Windows conserva autorización pero no ve una unidad físicamente conectada | Reconectar cable/puerto y verificar la sección Connected de list |
-| Not shared con lector nuevo | Windows no ha autorizado esa unidad | Ejecutar bind --hardware-id 05ba:000a como administrador y volver a iniciar con -Usb |
-| Lector no conectado tras iniciar sin -Usb | Contenedor de diagnóstico sin montaje USB | Preparar lector y volver a ejecutar con -Usb |
-| Shared después de desconectar/reconectar | Se perdió el cliente USB/IP | Supervisor de reconexión activo; comprobar Attached y apertura libfprint |
-| db-init Exited | Terminó la tarea temporal de inicialización | Estado normal, no reiniciarlo repetidamente para corregir una falla del lector |
-| ReconexiÃ³n o â€” en consola | Codificación de caracteres en Windows PowerShell | No representa fallo USB; comprobar estados y resultado final |
-
-La causa del montaje y el cambio de unidad se detallan en [Hardware: errores resueltos](docs/HARDWARE.md#errores-observados-y-resueltos). No habilite privileged ni quite restricciones de acceso para resolverlos. No ejecute compose up manualmente con montaje USB antes de preparar el bus. El sistema admite otras unidades compatibles 05ba:000a sin fijar número de serie ni puerto; deja de seleccionar si hay múltiples lectores.
-
-## Funcionalidades actuales
-
-- Registro y edición de empleados; código EMP automático, único e inmutable, oculto en el formulario y visible en el directorio.
-- Foto de medio cuerpo obligatoria para nuevas altas: JPG/PNG hasta 2 MB, vista previa, reemplazo al editar y almacenamiento cifrado. Los empleados antiguos se conservan aunque carezcan de foto.
-- Consentimiento textual, enrolamiento con ticket administrativo y confirmación persistente de éxito o error. No se almacenan imágenes dactilares.
-- Horario por empleado: entrada 06:45 y salida 12:45 o 13:00. Semáforo con motivo y minutos; sin horario aplicado, evaluación neutral.
-- Historial agrupado por fecha escolar dentro de cada página, filtro de fecha y exportación de la página.
-- Marcajes IN/OUT alternados, firma del dispositivo, protección contra repetición y conservación del historial.
-- Disponibilidad USB real y reconexión a WSL sin imponer un puerto físico. No se aplican sanciones automáticas.
-
-## Documentación
-
-- [Manual de usuario](docs/MANUAL_USUARIO.md)
 - [Manual técnico](docs/MANUAL_TECNICO.md)
+- [Manual de usuario](docs/MANUAL_USUARIO.md)
 - [Preparación y diagnóstico hardware](docs/HARDWARE.md)
 - [Docker/Linux](docs/DOCKER_LINUX.md)
-- [Pruebas y límites comprobados](docs/PRUEBAS.md)
-- [Prueba de reconexión](docs/PRUEBA_RECONEXION_USB.md)
-- [Cambios consolidados](docs/CAMBIOS.md)
-
-## Pruebas y apagado
-
-~~~powershell
-npm run build
-npm test
-npm run test:integration
-node scripts/check-docker.cjs
-node scripts/check-hardware.cjs
-docker compose -f docker-compose.yml -f docker-compose.linux.yml stop
-~~~
-
-Las pruebas de integración crean empleados de prueba y marcajes identificados como simulación en su proceso de pruebas; no activan simulación en la API de producción. Algunos datos de prueba desactivados quedan en el historial y no representan asistencia real. No use down -v: elimina el volumen SQL. El supervisor USB permanece activo durante la sesión de Windows; vuelva a ejecutar el arranque con -Usb después de reiniciar.
+- [Pruebas](docs/PRUEBAS.md)

@@ -11,6 +11,9 @@ $npmCommand = (Get-Command npm.cmd -ErrorAction Stop).Source
 $nodeCommand = (Get-Command node -ErrorAction Stop).Source
 $processes = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 $previousSimulation = $env:ALLOW_SIMULATION
+$previousUrls = $env:ASPNETCORE_URLS
+$previousEnv = $env:ASPNETCORE_ENVIRONMENT
+$previousMinInterval = $env:MIN_MARK_INTERVAL_SECONDS
 function Check([string]$Label, [string]$Executable, [string[]]$Arguments) {
     Write-Host "Verificando: $Label"
     $savedPreference = $ErrorActionPreference
@@ -35,12 +38,19 @@ try {
     Check 'db-init' $npmCommand @('run','db:init')
     Check 'unit' $npmCommand @('test')
     Check 'integration' $npmCommand @('run','test:integration')
+    Check 'bridge-build' $dotnetCommand @('build','bridge/SchoolBridge.csproj')
     Check 'bridge-tests' $dotnetCommand @('test','bridge/tests/Bridge.Tests.csproj','--logger','trx;LogFileName=bridge.trx','--results-directory', $evidence)
     Check 'browser-install' $npmCommand @('exec','--','playwright','install','chromium')
     $env:ALLOW_SIMULATION = 'true'
-    $backendFile = Join-Path $projectRoot 'backend/dist/main.js'
-    $processes.Add((Start-Process -FilePath $nodeCommand -ArgumentList @("`"$backendFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $evidence 'backend-runtime.txt') -RedirectStandardError (Join-Path $evidence 'backend-runtime-error.txt')))
+    $env:ASPNETCORE_URLS = 'http://127.0.0.1:3000'
+    $env:ASPNETCORE_ENVIRONMENT = 'Testing'
+    $env:MIN_MARK_INTERVAL_SECONDS = '30'
+    $apiFile = Join-Path $projectRoot 'backend/src/SchoolAttendance.Api/bin/Debug/net8.0/SchoolAttendance.Api.dll'
+    $processes.Add((Start-Process -FilePath $dotnetCommand -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend/src/SchoolAttendance.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $evidence 'backend-runtime.txt') -RedirectStandardError (Join-Path $evidence 'backend-runtime-error.txt')))
     $env:ALLOW_SIMULATION = $previousSimulation
+    $env:ASPNETCORE_URLS = $previousUrls
+    $env:ASPNETCORE_ENVIRONMENT = $previousEnv
+    $env:MIN_MARK_INTERVAL_SECONDS = $previousMinInterval
     $viteFile = Join-Path $projectRoot 'node_modules/vite/bin/vite.js'
     $processes.Add((Start-Process -FilePath $nodeCommand -ArgumentList @("`"$viteFile`"") -WorkingDirectory (Join-Path $projectRoot 'frontend') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $evidence 'frontend-runtime.txt') -RedirectStandardError (Join-Path $evidence 'frontend-runtime-error.txt')))
     $bridgeFile = Join-Path $projectRoot 'bridge/bin/Debug/net8.0/SchoolBridge.dll'
@@ -51,5 +61,8 @@ try {
     Write-Host 'Pruebas locales terminadas. Consulte docs/evidence y docs/PRUEBAS.md. SQL Server permanece iniciado.'
 } finally {
     $env:ALLOW_SIMULATION = $previousSimulation
+    $env:ASPNETCORE_URLS = $previousUrls
+    $env:ASPNETCORE_ENVIRONMENT = $previousEnv
+    $env:MIN_MARK_INTERVAL_SECONDS = $previousMinInterval
     foreach ($process in $processes) { if (!$process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } }
 }

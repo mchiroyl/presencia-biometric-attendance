@@ -37,7 +37,7 @@ export function EmployeeForm({ employee, onSave, onClose, onDeactivate }) {
         <div className="form-grid">
           <label className="full-width">Foto de medio cuerpo{!employee && ' *'}<input type="file" accept="image/jpeg,image/png" onChange={loadPhoto} disabled={busy || readingPhoto} aria-describedby="photo-help"/><small id="photo-help">{!employee && 'Obligatoria al registrar. '}JPG o PNG, máximo 2 MB. Fotografía desde la cabeza hasta la cintura.</small></label>
           {photo && <img className="employee-photo-preview" src={photo} alt="Vista previa de la foto del empleado"/>}
-          <label>Nombre completo<input name="fullName" autoFocus defaultValue={employee?.fullName || ''} required minLength={2} maxLength={120} placeholder="Nombre y apellidos"/></label>
+          <label className="full-width">Nombre completo<input name="fullName" autoFocus defaultValue={employee?.fullName || ''} required minLength={2} maxLength={120} placeholder="Nombre y apellidos"/></label>
           <label className="full-width">Puesto<input name="position" defaultValue={employee?.position || ''} maxLength={100} placeholder="Docente, dirección, personal…"/></label>
           <label className="full-width">Horario docente<select name="scheduledExit" defaultValue={employee?.scheduledExit || ''}><option value="">Sin horario asignado</option><option value="12:45">Entrada 06:45 · Salida 12:45</option><option value="13:00">Entrada 06:45 · Salida 13:00</option></select><small>Verde hasta 06:45; amarillo hasta 07:10; rojo después. Aplica a nuevos marcajes.</small></label>
           {employee && <label className="checkbox-label full-width"><input name="active" type="checkbox" defaultChecked={employee.active}/>Empleado activo</label>}
