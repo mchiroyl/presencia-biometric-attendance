@@ -1,53 +1,53 @@
 # Manual técnico — Presencia (.NET 8)
 
-Stack operativo: **ASP.NET Core 8 Web API**, **Entity Framework Core 8**, **SQL Server Express 2022**, **React/Vite**, **Nginx** y puentes biométricos (**Python/libfprint** en Docker y **C#/.NET 8** local con `Fleck`).
+Referencia interna de implementación, seguridad, contenedores y licencias. Para la visión general, stack, diagramas de arquitectura y ER, tabla de endpoints e instalación rápida, consulte [README](../README.md).
 
-## Arquitectura Clean Architecture (`backend/SchoolAttendance.sln`)
+## Inyección de Dependencias y pipeline HTTP
 
-```mermaid
-flowchart LR
-  R[React / Nginx :5173] -->|JWT Bearer / REST| A[SchoolAttendance.Api :3000]
-  R -->|WebSocket token + Origin| B[Puente Biométrico :8080]
-  B -->|X-Device-Token + HMAC-SHA256| A
-  A --> App[Application\nServicios + DTOs + FluentValidation]
-  App --> Dom[Domain\nEntidades + Políticas + Interfaces]
-  App --> Inf[Infrastructure\nEF Core 8 + SPs + Crypto + SkiaSharp]
-  Inf -->|Usuario SQL limitado school_app| S[SQL Server Express 2022 :1433]
-```
-
-## Patrones clave de .NET 8
-
-- **Inyección de Dependencias nativa (`IServiceCollection`)**: `AddApplication()` registra `IClock` como `Singleton`, validadores de FluentValidation y servicios de negocio como `Scoped`; `AddInfrastructure()` registra criptografía, `JwtTokenService`, `SkiaPhotoNormalizer`, `SchoolAttendanceDbContext` y repositorios.
+- **`AddApplication()`**: registra `IClock` como `Singleton`, validadores **FluentValidation** del ensamblado y los servicios de negocio (`AuthService`, `AdminService`, `AttendanceService`, `BiometricService`, `ReportService`) como `Scoped`.
+- **`AddInfrastructure()`**: registra `AppConfiguration`, `RuntimeSettings`, `IPasswordHasher`, `ICryptoService`, `IJwtTokenService` y `IPhotoNormalizer` como `Singleton`; `SchoolAttendanceDbContext` y los repositorios (`IHealthRepository`, `IAuthRepository`, `IAdminRepository`, `IAttendanceRepository`, `IBiometricRepository`, `IReportRepository`) como `Scoped`.
 - **Middlewares personalizados**:
-  - `GlobalExceptionMiddleware`: traduce `AppException`, errores de JSON (`400`), `SqlException` `2601`/`2627` (`409`) y excepciones no controladas (`500` seguro sin exponer trazas) a JSON `{ statusCode, message, traceId }`.
-  - `SecurityHeadersMiddleware`: aplica `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site` y `Cache-Control: no-store`.
-- **Rate Limiting nativo (`AddRateLimiter`)**: límite global de 120 req/min y política `"login"` de 5 req/min (`429 Too Many Requests`).
-- **Autorización por filtros (`ServiceFilterAttribute`)**:
-  - `[AdminOnly]` (`AdminAuthFilter`): valida JWT `HS256`, consulta en SQL `active` y `tokenVersion`.
-  - `[DeviceOnly]` (`DeviceAuthFilter`): valida `X-Device-Token` en tiempo constante y rechaza peticiones con cabecera `Origin`.
-- **Swagger / OpenAPI**: habilitado en `Development` y opcionalmente en Docker mediante `ENABLE_SWAGGER=true` (solo en loopback `127.0.0.1:3000/swagger`) con esquema Bearer JWT.
+  - `GlobalExceptionMiddleware`: traduce `AppException`, errores JSON (`400`), `SqlException` `2601`/`2627` (`409`) y excepciones no controladas (`500` sin trazas sensibles) a `{ statusCode, message, traceId }`.
+  - `SecurityHeadersMiddleware`: establece `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-site` y `Cache-Control: no-store`.
+- **Rate Limiting nativo (`AddRateLimiter`)**: límite global de `120 req/min` y política `"login"` de `5 req/min` (`429 Too Many Requests`). En entorno `Testing` el límite de login se eleva a `60 req/min` para pruebas automatizadas.
+- **Filtros de autorización (`ServiceFilterAttribute`)**:
+  - `[AdminOnly]` (`AdminAuthFilter`): valida Bearer JWT `HS256` (`ClockSkew = Zero`) y comprueba `active` y `tokenVersion` en SQL Server.
+  - `[DeviceOnly]` (`DeviceAuthFilter`): valida `X-Device-Token` en tiempo constante y rechaza cualquier petición con cabecera `Origin`.
+- **Swagger / OpenAPI**: habilitado en `Development` y opcionalmente en Docker con `ENABLE_SWAGGER=true` (limitado a loopback `127.0.0.1:3000/swagger`, esquema Bearer JWT).
 
-## Datos, Migraciones EF Core y Stored Procedures
+## EF Core 8, migraciones y errores de negocio T-SQL
 
-Las migraciones viven en `backend/src/SchoolAttendance.Infrastructure/Persistence/Migrations/` y cargan los 5 scripts `.sql` embebidos desde `backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/` mediante `SqlScriptLoader` (**fuente única de verdad** para EF Core y SQL Server):
+- **Trigger y `OUTPUT` en SQL Server**: `Employee` se mapea con `tb.HasTrigger("TR_employees_code_immutable")` en `SchoolAttendanceDbContext` para evitar conflictos con la cláusula `OUTPUT` de EF Core 8.
+- **Lecturas sin tracking**: los listados, resúmenes y consultas administrativas usan `.AsNoTracking()` con proyecciones explícitas que nunca incluyen `passwordHash`, `encryptedPhoto` ni `encryptedFmd`.
+- **Ejecución de scripts embebidos**: las migraciones (`20261226000001_BaselineSchema` y `20261226000002_AddReportingStoredProceduresAndIndexes`) cargan los archivos de `Persistence/Sql/` mediante `SqlScriptLoader` y se aplican con `Database.MigrateAsync()` (`--init-db`).
+- **Mapeo de errores de `dbo.usp_Attendance_RegisterMark`**:
+  - `51010` — Empleado inactivo o consentimiento revocado → `403 Forbidden`.
+  - `51011` — No existe huella registrada para este modo → `403 Forbidden`.
+  - `51012` — `captureId` reutilizado para otra identidad/dispositivo → `409 Conflict`.
+  - `51013` — Intervalo mínimo entre marcajes no cumplido → `409 Conflict`.
+- **Flags del binario `SchoolAttendance.Api.dll`**:
+  - `--init-db`: crea BD y login `school_app` (si faltan), aplica migraciones, otorga `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo` y siembra `school_config` / admin inicial.
+  - `--healthcheck`: consulta `http://127.0.0.1:3000/health` para el healthcheck nativo de Docker sin instalar `curl` ni `node`.
 
-1. `20261226000001_BaselineSchema` → ejecuta `01_Schema_Tables_Keys_Constraints.sql` (idempotente): crea tablas (`admin_users`, `school_config`, `employees`, `biometrics`, `attendance`, `enrollment_tickets`), `PK`/`FK`/`CHECK`/`UNIQUE`, `dbo.employee_code_sequence` y trigger `dbo.TR_employees_code_immutable`. Declarado en EF Core con `tb.HasTrigger("TR_employees_code_immutable")` para compatibilidad con SQL Server.
-2. `20261226000002_AddReportingStoredProceduresAndIndexes` → ejecuta `02_Indexes_Reporting.sql` (índice de cobertura `IX_attendance_schoolDate_covering`) y los 3 procedimientos almacenados:
-   - **`03_SP_Attendance_RegisterMark.sql` (`dbo.usp_Attendance_RegisterMark`)**: `SERIALIZABLE` + `UPDLOCK, ROWLOCK, HOLDLOCK` sobre `employees` y `HOLDLOCK` sobre `school_config`, `XACT_ABORT ON`, `TRY/CATCH`, idempotencia por `captureId`, intervalo mínimo y alternancia `IN`/`OUT`. Errores de negocio `51010–51013` mapeados a `403`/`409`.
-   - **`04_SP_Reports_AttendanceSummaryByEmployee.sql` (`dbo.usp_Reports_AttendanceSummaryByEmployee`)**: agregación por empleado (`totalMarks`, `entries`, `exits`, `onTimeCount`, `lateCount`, `veryLateCount`, `earlyExitCount`, `totalDeviationMinutes`, `averageDeviationMinutes`).
-   - **`05_SP_Reports_DailyPunctualityTrend.sql` (`dbo.usp_Reports_DailyPunctualityTrend`)**: serie diaria agrupada por `schoolDate`.
+## Parámetros criptográficos y procesamiento de imágenes
 
-El inicializador (`dotnet SchoolAttendance.Api.dll --init-db`) ejecuta migraciones y otorga permisos de mínimos privilegios a `school_app`: `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo`.
+- **Contraseñas (`ScryptPasswordHasher`)**: `scrypt$<saltHex32>$<hashHex128>` vía `BouncyCastle.Cryptography` (`N=16384`, `r=8`, `p=1`, `dkLen=64`) con comparación `CryptographicOperations.FixedTimeEquals`.
+- **Fotos y plantillas (`AesGcmCryptoService`)**: `AES-256-GCM` nativo (`System.Security.Cryptography.AesGcm`) en formato `<base64(iv12)>.<base64(tag16)>.<base64(ciphertext)>` con `ZeroMemory` al liberar buffers sensibles.
+- **Evidencia biométrica**: `HMAC-SHA256` hexadecimal en minúsculas sobre `deviceId\nemployeeId\ncaptureId\ncapturedAt\nmode`, con ventana válida `-5s..+60s`.
+- **JWT (`JwtTokenService`)**: `HS256`; tokens administrativos con duración de `15 min` y tickets de enrolamiento (`aud: device-enrollment`) de un solo uso con duración de `120 s` (almacenados en BD únicamente como hash SHA-256).
+- **Imágenes (`SkiaPhotoNormalizer`)**: `SkiaSharp` (con `SkiaSharp.NativeAssets.Linux.NoDependencies`, MIT) valida JPEG/PNG ≤ 2 MB, ≤ 20 M px y 1 frame; aplica orientación EXIF, redimensiona a máximo `800×1000`, recodifica desde píxeles a JPEG calidad `82` (eliminando EXIF/GPS/IPTC/XMP).
 
-## Seguridad e interoperabilidad criptográfica
+## Diseño de contenedores Docker y motor `libfprint`
 
-- **Contraseñas**: `scrypt$<saltHex>$<hashHex>` (`BouncyCastle.Cryptography`, `N=16384, r=8, p=1, dkLen=64`) con comparación en tiempo constante (`CryptographicOperations.FixedTimeEquals`).
-- **Fotos y plantillas biométricas**: `AES-256-GCM` nativo (`System.Security.Cryptography.AesGcm`) en formato `<iv12>.<tag16>.<cipher>` base64 con limpieza de memoria (`ZeroMemory`).
-- **Evidencia biométrica**: `HMAC-SHA256` sobre `deviceId\nemployeeId\ncaptureId\ncapturedAt\nmode`, ventana `-5s..+60s`.
-- **Imágenes**: `SkiaSharp` (MIT, sin dependencias de licencia comercial ni del SO en Linux) valida JPEG/PNG ≤ 2 MB, ≤ 20M px, 1 frame, aplica orientación EXIF, redimensiona a máximo `800x1000`, elimina metadatos (recodificando solo píxeles) y guarda JPEG calidad 82.
-
-## Docker
-
-- `docker/api.Dockerfile`: multi-stage `dotnet/sdk:8.0` → `dotnet/aspnet:8.0` ejecutando como usuario no-root `app`, con `--init-db` para `db-init` y `--healthcheck` para `api`.
-- `docker/node.Dockerfile`: compila únicamente `frontend/` y lo sirve con `nginxinc/nginx-unprivileged:stable-alpine`.
-- `docker-compose.linux.yml` + `docker-compose.desktop.yml`: permiten ejecutar todo el stack sin lector físico (`ALLOW_SIMULATION=false`).
+- **`docker/api.Dockerfile`**: build multi-stage `mcr.microsoft.com/dotnet/sdk:8.0` → `mcr.microsoft.com/dotnet/aspnet:8.0` ejecutando como usuario no-root `app`, sin secretos en la imagen.
+- **`docker/node.Dockerfile`**: compila únicamente `frontend/` y lo sirve con `nginxinc/nginx-unprivileged:stable-alpine`.
+- **`biometric` (`bridge-linux/Dockerfile`)**: único contenedor con acceso al bus USB (solo en arranque `-Usb`); ejecuta como UID/GID `10001`, `read_only: true`, `tmpfs` en `/tmp`, `cap_drop: [ALL]`, `no-new-privileges:true`, sin `privileged` ni montaje del socket Docker.
+- **Comparador biométrico Linux**: `libfprint 1.94.5` (driver `uru4000`) compilado con extensión NBIS umbral `40`. Compara cada lectura contra todas las plantillas compatibles; coincidencias múltiples o huella duplicada se rechazan. `FpPrint.serialize()` descarta la imagen dactilar.
+- **Compatibilidad de formatos**: `LIBFPRINT-v1` (puente Linux) y `ANSI-FMD-XML` (puente C# con SDK HID) no son intercambiables; migrar entre motores requiere reenrolamiento.
+- **Licencias y límites operativos**: `libfprint` se distribuye bajo **LGPL-2.1-or-later** (código fuente y licencia incluidos en `/usr/share/school-libfprint/` dentro de la imagen); no se requiere comprar SDK HID. Aplican los términos propios de SQL Server Express (límites de tamaño/recursos) y Docker Desktop.
+- **Cambiar a ejecución local fuera de Docker (`start-local.ps1`)**:
+  ```powershell
+  docker compose -f docker-compose.yml -f docker-compose.linux.yml -f docker-compose.desktop.yml stop api web biometric
+  powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
+  ```
+  *(Conserva SQL Server y su volumen `school-sql-data`.)*

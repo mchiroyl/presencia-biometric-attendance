@@ -194,8 +194,7 @@ powershell -ExecutionPolicy Bypass -File '.\scripts\start-docker.ps1'
 
 ## Documentación adicional
 
-- [Manual técnico](docs/MANUAL_TECNICO.md)
-- [Manual de usuario](docs/MANUAL_USUARIO.md)
-- [Preparación y diagnóstico de hardware](docs/HARDWARE.md)
-- [Docker y Linux](docs/DOCKER_LINUX.md)
-- [Pruebas](docs/PRUEBAS.md)
+- [Manual técnico](docs/MANUAL_TECNICO.md) — DI, middlewares, códigos SQL, criptografía, Docker y licencias.
+- [Manual de usuario](docs/MANUAL_USUARIO.md) — operación diaria, horarios/semáforo, asistencia y reportes.
+- [Preparación y diagnóstico de hardware](docs/HARDWARE.md) — U.are.U 4500, WSL2/`usbipd-win`, Linux nativo y errores USB.
+- [Pruebas](docs/PRUEBAS.md) — resultados de las 66 pruebas automatizadas, casos SQL/SP y protocolo físico pendiente.

@@ -20,18 +20,9 @@ Actualizado el **26 de diciembre de 2026**. Stack vigente: **ASP.NET Core 8 Web 
 
 **Total de pruebas automatizadas:** **66 pruebas aprobadas** (21 backend unit + 2 backend integración SQL E2E + 17 puente C# + 3 puente Python + 21 frontend + 2 Playwright E2E).
 
-## Cómo reproducir
+## Reproducción
 
-```powershell
-npm run build             # Compila solución .NET 8 y frontend Vite
-npm test                  # Unitarias .NET 8 (21) + frontend Vitest (21)
-npm run db:init           # Migraciones EF Core 8 + 5 scripts .sql embebidos + permisos mínimos
-npm run test:integration  # Integración ASP.NET Core 8 + SQL Server 2022 + Stored Procedures
-node scripts/check-docker.cjs
-powershell -ExecutionPolicy Bypass -File '.\scripts\test-local.ps1' -SkipInstall
-```
-
-Si Windows ocupa el puerto `1433` con una instancia local de SQL Server, utilice `$env:SQL_HOST_PORT = '1434'` para Docker y `$env:SQL_PORT = '1434'` para comandos locales contra SQL Server en contenedor.
+Consulte los comandos de compilación y pruebas en [README — Comandos de desarrollo y pruebas](../README.md#comandos-de-desarrollo-y-pruebas). Si Windows ocupa el puerto `1433` con una instancia local de SQL Server, utilice `$env:SQL_HOST_PORT = '1434'` para Docker y `$env:SQL_PORT = '1434'` para comandos locales contra el contenedor SQL Server.
 
 ## Cobertura de integración SQL Server y Stored Procedures
 
