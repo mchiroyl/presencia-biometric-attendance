@@ -1,8 +1,8 @@
-> Estado vigente al 10/10/2026: la instalación principal es Docker/Linux con SQL Express, NestJS, React/Nginx y libfprint. El puente C# y los resultados de simulación corresponden a alternativas o pruebas históricas. Foto personal obligatoria en nuevas altas, código oculto/automático, horarios y semáforo, historial por fecha y reconexión USB están implementados. Véase [cambios consolidados](CAMBIOS.md) y los manuales actuales.
+> Estado vigente al 26/12/2026: la instalación principal es Docker/Linux con **SQL Server Express 2022**, **ASP.NET Core 8 + EF Core 8**, **React 19/Nginx** y **libfprint**. El puente C# local y los resultados de simulación corresponden a alternativas o pruebas automatizadas. Foto personal obligatoria en nuevas altas, código oculto/automático, horarios y semáforo, historial por fecha, **Reportes con Stored Procedures** y reconexión USB están implementados. Véase [MANUAL_TECNICO](MANUAL_TECNICO.md) y [PRUEBAS](PRUEBAS.md).
 
 # Servidor Linux en Docker, sin SDK comercial HID
 
-Esta variante ejecuta SQL Server Express, NestJS, la web React compilada y un puente Python/libfprint en contenedores Linux. No requiere DPUruNet ni una suscripción HID. El C# Windows queda como alternativa antigua y no se ejecuta en este arranque. No hay lector simulado ni generación ficticia de huellas.
+Esta variante ejecuta SQL Server Express, la API **ASP.NET Core 8** (`docker/api.Dockerfile`), la web React compilada (`docker/node.Dockerfile`) y un puente Python/libfprint en contenedores Linux. No requiere DPUruNet ni una suscripción HID. El puente C# Windows queda como alternativa local y no se ejecuta en este arranque. No hay lector simulado ni generación ficticia de huellas.
 
 ## Arranque en esta máquina Windows
 
@@ -12,7 +12,7 @@ Desde la raíz del proyecto:
 powershell -ExecutionPolicy Bypass -File scripts/start-docker.ps1
 ```
 
-Abra http://localhost:5173. El script detiene exclusivamente los procesos locales registrados por este proyecto y conserva el volumen SQL existente. El inicializador aplica migraciones y conserva las cuentas y empleados. No use `down -v`: elimina la base de datos.
+Abra http://localhost:5173 (web) o http://localhost:3000/swagger (Swagger UI si `ENABLE_SWAGGER=true`, activo por defecto en loopback). Si el puerto `1433` está ocupado en Windows por una instancia local de SQL Server, defina `$env:SQL_HOST_PORT = '1434'` antes de arrancar. El script detiene exclusivamente los procesos locales registrados por este proyecto y conserva el volumen SQL existente. El inicializador (`db-init`) ejecuta `Database.MigrateAsync()` aplicando migraciones EF Core 8 y Stored Procedures embebidos sin borrar cuentas ni empleados. No use `down -v`: elimina la base de datos.
 
 Este arranque utiliza `docker-compose.desktop.yml` para iniciar todo sin acceso USB. Por tanto el puente responde **Lector desconectado**, y Enrolar permanece bloqueado. Es un diagnóstico real, no una simulación: un contenedor de Docker Desktop no recibe automáticamente el USB del anfitrión Windows.
 
@@ -98,7 +98,7 @@ SQL queda ejecutándose y el volumen no se borra. La alternativa Windows seguir�
 
 ## Cambios funcionales de la instalación actual
 
-El arranque con -Usb incorpora el supervisor de reconexión. La interfaz exige foto JPG/PNG <=2 MB al crear empleados, oculta el campo de código y permite sustituir fotos privadas al editar. Sharp se instala en la imagen API y recodifica sin metadatos; SQL cifra la foto, separada de la plantilla dactilar. Las migraciones employee-schedule y employee-photo son aplicadas por db-init sin borrar registros.
+El arranque con -Usb incorpora el supervisor de reconexión. La interfaz exige foto JPG/PNG <=2 MB al crear empleados, oculta el campo de código y permite sustituir fotos privadas al editar. **`SkiaSharp`** (con `SkiaSharp.NativeAssets.Linux.NoDependencies`, licencia MIT) normaliza y recodifica las imágenes sin metadatos dentro de la imagen `api` (`docker/api.Dockerfile`); SQL cifra la foto con AES-256-GCM, separada de la plantilla dactilar. Las migraciones EF Core 8 y los scripts `.sql` embebidos son aplicados por `db-init` sin borrar registros.
 
 Los horarios por empleado permiten salidas 12:45/13:00 y entrada 06:45. El backend guarda el resultado del semáforo en cada marcaje. La interfaz diferencia llegada tarde, muy tarde, salida anticipada y evaluación neutral, y agrupa el historial por fecha dentro de cada página. Los resultados de enrolamiento permanecen visibles hasta reconocerlos. No se aplican sanciones automáticas.
 

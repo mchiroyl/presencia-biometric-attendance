@@ -11,13 +11,13 @@ flowchart LR
   B -->|X-Device-Token + HMAC-SHA256| A
   A --> App[Application\nServicios + DTOs + FluentValidation]
   App --> Dom[Domain\nEntidades + Políticas + Interfaces]
-  App --> Inf[Infrastructure\nEF Core 8 + SPs + Crypto + ImageSharp]
+  App --> Inf[Infrastructure\nEF Core 8 + SPs + Crypto + SkiaSharp]
   Inf -->|Usuario SQL limitado school_app| S[SQL Server Express 2022 :1433]
 ```
 
 ## Patrones clave de .NET 8
 
-- **Inyección de Dependencias nativa (`IServiceCollection`)**: `AddApplication()` registra `IClock` como `Singleton`, validadores de FluentValidation y servicios de negocio como `Scoped`; `AddInfrastructure()` registra criptografía, `JwtTokenService`, `ImageSharpPhotoNormalizer`, `SchoolAttendanceDbContext` y repositorios.
+- **Inyección de Dependencias nativa (`IServiceCollection`)**: `AddApplication()` registra `IClock` como `Singleton`, validadores de FluentValidation y servicios de negocio como `Scoped`; `AddInfrastructure()` registra criptografía, `JwtTokenService`, `SkiaPhotoNormalizer`, `SchoolAttendanceDbContext` y repositorios.
 - **Middlewares personalizados**:
   - `GlobalExceptionMiddleware`: traduce `AppException`, errores de JSON (`400`), `SqlException` `2601`/`2627` (`409`) y excepciones no controladas (`500` seguro sin exponer trazas) a JSON `{ statusCode, message, traceId }`.
   - `SecurityHeadersMiddleware`: aplica `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site` y `Cache-Control: no-store`.
@@ -25,17 +25,17 @@ flowchart LR
 - **Autorización por filtros (`ServiceFilterAttribute`)**:
   - `[AdminOnly]` (`AdminAuthFilter`): valida JWT `HS256`, consulta en SQL `active` y `tokenVersion`.
   - `[DeviceOnly]` (`DeviceAuthFilter`): valida `X-Device-Token` en tiempo constante y rechaza peticiones con cabecera `Origin`.
-- **Swagger / OpenAPI**: habilitado en `Development` (`/swagger`) con esquema Bearer JWT.
+- **Swagger / OpenAPI**: habilitado en `Development` y opcionalmente en Docker mediante `ENABLE_SWAGGER=true` (solo en loopback `127.0.0.1:3000/swagger`) con esquema Bearer JWT.
 
 ## Datos, Migraciones EF Core y Stored Procedures
 
-Las migraciones viven en `backend/src/SchoolAttendance.Infrastructure/Persistence/Migrations/`:
+Las migraciones viven en `backend/src/SchoolAttendance.Infrastructure/Persistence/Migrations/` y cargan los 5 scripts `.sql` embebidos desde `backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/` mediante `SqlScriptLoader` (**fuente única de verdad** para EF Core y SQL Server):
 
-1. `20261226000001_BaselineSchema`: idempotente; crea tablas (`admin_users`, `school_config`, `employees`, `biometrics`, `attendance`, `enrollment_tickets`), `dbo.employee_code_sequence` y trigger `dbo.TR_employees_code_immutable`. Declarado en EF Core con `tb.HasTrigger("TR_employees_code_immutable")` para compatibilidad con SQL Server.
-2. `20261226000002_AddReportingStoredProceduresAndIndexes`: crea el índice de cobertura `IX_attendance_schoolDate_covering` y los 3 procedimientos almacenados:
-   - **`dbo.usp_Attendance_RegisterMark`**: `SERIALIZABLE` + `UPDLOCK, ROWLOCK, HOLDLOCK` sobre `employees` y `HOLDLOCK` sobre `school_config`, `XACT_ABORT ON`, `TRY/CATCH`, idempotencia por `captureId`, intervalo mínimo y alternancia `IN`/`OUT`. Errores de negocio `51010–51013` mapeados a `403`/`409`.
-   - **`dbo.usp_Reports_AttendanceSummaryByEmployee`**: agregación por empleado (`totalMarks`, `entries`, `exits`, `onTimeCount`, `lateCount`, `veryLateCount`, `earlyExitCount`, `totalDeviationMinutes`, `averageDeviationMinutes`).
-   - **`dbo.usp_Reports_DailyPunctualityTrend`**: serie diaria agrupada por `schoolDate`.
+1. `20261226000001_BaselineSchema` → ejecuta `01_Schema_Tables_Keys_Constraints.sql` (idempotente): crea tablas (`admin_users`, `school_config`, `employees`, `biometrics`, `attendance`, `enrollment_tickets`), `PK`/`FK`/`CHECK`/`UNIQUE`, `dbo.employee_code_sequence` y trigger `dbo.TR_employees_code_immutable`. Declarado en EF Core con `tb.HasTrigger("TR_employees_code_immutable")` para compatibilidad con SQL Server.
+2. `20261226000002_AddReportingStoredProceduresAndIndexes` → ejecuta `02_Indexes_Reporting.sql` (índice de cobertura `IX_attendance_schoolDate_covering`) y los 3 procedimientos almacenados:
+   - **`03_SP_Attendance_RegisterMark.sql` (`dbo.usp_Attendance_RegisterMark`)**: `SERIALIZABLE` + `UPDLOCK, ROWLOCK, HOLDLOCK` sobre `employees` y `HOLDLOCK` sobre `school_config`, `XACT_ABORT ON`, `TRY/CATCH`, idempotencia por `captureId`, intervalo mínimo y alternancia `IN`/`OUT`. Errores de negocio `51010–51013` mapeados a `403`/`409`.
+   - **`04_SP_Reports_AttendanceSummaryByEmployee.sql` (`dbo.usp_Reports_AttendanceSummaryByEmployee`)**: agregación por empleado (`totalMarks`, `entries`, `exits`, `onTimeCount`, `lateCount`, `veryLateCount`, `earlyExitCount`, `totalDeviationMinutes`, `averageDeviationMinutes`).
+   - **`05_SP_Reports_DailyPunctualityTrend.sql` (`dbo.usp_Reports_DailyPunctualityTrend`)**: serie diaria agrupada por `schoolDate`.
 
 El inicializador (`dotnet SchoolAttendance.Api.dll --init-db`) ejecuta migraciones y otorga permisos de mínimos privilegios a `school_app`: `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo`.
 

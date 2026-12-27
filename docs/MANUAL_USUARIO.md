@@ -1,6 +1,6 @@
 # Manual de usuario — Presencia
 
-Actualizado el 10 de octubre de 2026. Interfaz: [localhost:5173](http://localhost:5173). El operador técnico debe iniciar Docker y preparar el lector según [README](../README.md) y [HARDWARE](HARDWARE.md).
+Actualizado el 26 de diciembre de 2026. Interfaz: [localhost:5173](http://localhost:5173). Swagger UI (documentación de API): [localhost:3000/swagger](http://localhost:3000/swagger). El operador técnico debe iniciar Docker y preparar el lector según [README](../README.md) y [HARDWARE](HARDWARE.md).
 
 ## Acceso administrativo
 
@@ -52,7 +52,17 @@ La lectura continua se puede activar y pausar desde el kiosco. Una desconexión 
 
 ## Consultar asistencia
 
-La pestaña Asistencia muestra movimiento y semáforo en columnas separadas, con motivo y minutos debajo. Los registros se agrupan por fecha escolar, con los más recientes primero. El encabezado cuenta solo los marcajes visibles en esa página; un mismo día puede continuar en la siguiente. Filtre por fecha o use la paginación. Exportar página descarga únicamente los registros visibles; el CSV actual incluye empleado, código, fecha, hora UTC, movimiento y modo.
+La pestaña **Asistencia** muestra movimiento y semáforo en columnas separadas, con motivo y minutos debajo. Los registros se agrupan por fecha escolar, con los más recientes primero. El encabezado cuenta solo los marcajes visibles en esa página; un mismo día puede continuar en la siguiente. Filtre por fecha o use la paginación. **Exportar página** descarga únicamente los registros visibles; el CSV incluye `Empleado`, `Código`, `Fecha`, `Hora UTC`, `Movimiento`, `Semáforo`, `Salida prevista`, `Minutos desviación` y `Modo`.
+
+## Reportes de puntualidad
+
+La pestaña **Reportes** consulta directamente los procedimientos almacenados de SQL Server para un rango de fechas:
+
+1. Elija las fechas **Desde** y **Hasta**, o use los accesos rápidos **Últimos 7 días**, **Últimos 30 días** o **Mes actual**.
+2. Revise las cuatro tarjetas KPI: **Puntualidad en entrada (%)**, **Entradas a tiempo**, **Tarde / muy tarde** y **Salidas anticipadas**.
+3. Consulte la tabla **Resumen por empleado** (entradas, salidas, conteos por color del semáforo, salidas anticipadas y desviación promedio en minutos).
+4. Revise la sección **Tendencia diaria** con la barra visual de distribución de entradas por jornada escolar.
+5. Pulse **Exportar CSV** para descargar el resumen consolidado del período seleccionado.
 
 ## Lector y recuperación
 
