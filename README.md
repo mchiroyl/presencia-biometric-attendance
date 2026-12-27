@@ -1,4 +1,4 @@
-# Control de asistencia biométrico escolar — Presencia
+# Presencia — Sistema Empresarial de Control de Asistencia Biométrica
 
 [![CI](https://github.com/mchiroyl/presencia-biometric-attendance/actions/workflows/ci.yml/badge.svg)](https://github.com/mchiroyl/presencia-biometric-attendance/actions/workflows/ci.yml)
 
@@ -25,26 +25,27 @@ flowchart LR
     Api -- "EF Core 8 + Stored Procedures" --> Sql[("SQL Server 2022 (:1433)")]
 ```
 
-### Solución .NET 8 (`backend/SchoolAttendance.sln`)
+### Solución .NET 8 (`backend/Presencia.sln`)
 
 | Proyecto | Responsabilidad |
 |---|---|
-| `SchoolAttendance.Domain` | Entidades, excepciones tipadas (`AppException`), interfaces de repositorio y políticas puras (`SchedulePolicy`, `AttendancePolicy`, `TemplateFormatValidator`). |
-| `SchoolAttendance.Application` | Servicios de negocio (`AuthService`, `AdminService`, `AttendanceService`, `BiometricService`, `ReportService`), DTOs `camelCase` estrictos, validadores **FluentValidation** y registro DI (`AddApplication`). |
-| `SchoolAttendance.Infrastructure` | `SchoolAttendanceDbContext` (EF Core 8), migraciones idempotentes, scripts `.sql` embebidos, criptografía interoperable, normalización de fotos (`SkiaSharp`) y `DatabaseInitializer`. |
-| `SchoolAttendance.Api` | Controladores REST, middlewares (`GlobalExceptionMiddleware`, `SecurityHeadersMiddleware`), filtros (`[AdminOnly]`, `[DeviceOnly]`), Rate Limiting y **Swagger UI**. |
-| `SchoolAttendance.UnitTests` | Pruebas unitarias **xUnit** de criptografía, políticas de horario, formatos biométricos, imágenes y servicios con fakes de DI. |
-| `SchoolAttendance.IntegrationTests` | Pruebas de integración con `WebApplicationFactory<Program>` contra SQL Server 2022 real, incluyendo concurrencia y Stored Procedures. |
+| `Presencia.Domain` | Entidades, excepciones tipadas (`AppException`), interfaces de repositorio y políticas puras (`SchedulePolicy`, `AttendancePolicy`, `TemplateFormatValidator`). |
+| `Presencia.Application` | Servicios de negocio (`AuthService`, `AdminService`, `AttendanceService`, `BiometricService`, `ReportService`), DTOs `camelCase` estrictos, validadores **FluentValidation** y registro DI (`AddApplication`). |
+| `Presencia.Infrastructure` | `PresenciaDbContext` (EF Core 8), migraciones idempotentes, scripts `.sql` embebidos, criptografía interoperable, normalización de fotos (`SkiaSharp`) y `DatabaseInitializer`. |
+| `Presencia.Api` | Controladores REST, middlewares (`GlobalExceptionMiddleware`, `SecurityHeadersMiddleware`), filtros (`[AdminOnly]`, `[DeviceOnly]`), Rate Limiting y **Swagger UI**. |
+| `Presencia.UnitTests` | Pruebas unitarias **xUnit** de criptografía, políticas de horario, formatos biométricos, imágenes y servicios con fakes de DI. |
+| `Presencia.IntegrationTests` | Pruebas de integración con `WebApplicationFactory<Program>` contra SQL Server 2022 real, incluyendo concurrencia y Stored Procedures. |
 
 ## Modelo de datos y Stored Procedures (SQL Server 2022)
 
-Todo el T-SQL vive como **fuente única de verdad** en archivos `.sql` embebidos como recursos en EF Core 8 (`backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/`), ejecutados automáticamente por `Database.MigrateAsync()` con historial en `dbo.__EFMigrationsHistory`:
+Todo el T-SQL vive como **fuente única de verdad** en archivos `.sql` embebidos como recursos en EF Core 8 (`backend/src/Presencia.Infrastructure/Persistence/Sql/`), ejecutados automáticamente por `Database.MigrateAsync()` con historial en `dbo.__EFMigrationsHistory`:
 
-- [01_Schema_Tables_Keys_Constraints.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/01_Schema_Tables_Keys_Constraints.sql) — Tablas, llaves primarias (`PK`), foráneas (`FK` con `ON DELETE CASCADE` donde aplica), `CHECK`, `UNIQUE`, índices, `SEQUENCE` (`employee_code_sequence`) y `TRIGGER` (`TR_employees_code_immutable`).
-- [02_Indexes_Reporting.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/02_Indexes_Reporting.sql) — Índice de cobertura `IX_attendance_schoolDate_covering` con `INCLUDE`.
-- [03_SP_Attendance_RegisterMark.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/03_SP_Attendance_RegisterMark.sql) — Registro transaccional `SERIALIZABLE` con `UPDLOCK, ROWLOCK, HOLDLOCK`, `XACT_ABORT ON`, `TRY/CATCH`, idempotencia por `captureId`, intervalo mínimo y alternancia `IN`/`OUT`.
-- [04_SP_Reports_AttendanceSummaryByEmployee.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/04_SP_Reports_AttendanceSummaryByEmployee.sql) — Métricas consolidadas de asistencia y puntualidad por empleado en un rango de fechas.
-- [05_SP_Reports_DailyPunctualityTrend.sql](backend/src/SchoolAttendance.Infrastructure/Persistence/Sql/05_SP_Reports_DailyPunctualityTrend.sql) — Tendencia diaria de asistencia, entradas a tiempo, llegadas tarde/muy tarde y salidas anticipadas.
+- [01_Schema_Tables_Keys_Constraints.sql](backend/src/Presencia.Infrastructure/Persistence/Sql/01_Schema_Tables_Keys_Constraints.sql) — Tablas, llaves primarias (`PK`), foráneas (`FK` con `ON DELETE CASCADE` donde aplica), `CHECK`, `UNIQUE`, índices, `SEQUENCE` (`employee_code_sequence`) y `TRIGGER` (`TR_employees_code_immutable`).
+- [02_Indexes_Reporting.sql](backend/src/Presencia.Infrastructure/Persistence/Sql/02_Indexes_Reporting.sql) — Índice de cobertura `IX_attendance_workDate_covering` con `INCLUDE`.
+- [03_SP_Attendance_RegisterMark.sql](backend/src/Presencia.Infrastructure/Persistence/Sql/03_SP_Attendance_RegisterMark.sql) — Registro transaccional `SERIALIZABLE` con `UPDLOCK, ROWLOCK, HOLDLOCK`, `XACT_ABORT ON`, `TRY/CATCH`, idempotencia por `captureId`, intervalo mínimo y alternancia `IN`/`OUT`.
+- [04_SP_Reports_AttendanceSummaryByEmployee.sql](backend/src/Presencia.Infrastructure/Persistence/Sql/04_SP_Reports_AttendanceSummaryByEmployee.sql) — Métricas consolidadas de asistencia y puntualidad por empleado en un rango de fechas.
+- [05_SP_Reports_DailyPunctualityTrend.sql](backend/src/Presencia.Infrastructure/Persistence/Sql/05_SP_Reports_DailyPunctualityTrend.sql) — Tendencia diaria de asistencia, entradas a tiempo, llegadas tarde/muy tarde y salidas anticipadas.
+- [06_Migrate_EnterpriseDomain.sql](backend/src/Presencia.Infrastructure/Persistence/Sql/06_Migrate_EnterpriseDomain.sql) — Migración idempotente no destructiva hacia el dominio corporativo (`organization_config` y `workDate`).
 
 ```mermaid
 erDiagram
@@ -62,7 +63,7 @@ erDiagram
         int tokenVersion
     }
 
-    SCHOOL_CONFIG {
+    ORGANIZATION_CONFIG {
         int id PK
         nvarchar name
         nvarchar timeZone
@@ -100,7 +101,7 @@ erDiagram
         uniqueidentifier captureId UK
         nvarchar deviceId
         datetime2 capturedAt
-        date schoolDate
+        date workDate
         nvarchar direction
         nvarchar mode
         nvarchar trafficLight
@@ -127,6 +128,8 @@ Documentación interactiva disponible en **Swagger UI** ([http://localhost:3000/
 | Método | Ruta | Autenticación | Descripción |
 |---|---|---|---|
 | `GET` | `/health` | Pública | Estado de la API, conexión SQL Server y bandera de simulación. |
+| `GET` | `/organization` | Pública | Nombre y zona horaria IANA de la organización. |
+| `GET` / `PATCH` | `/admin/organization` | JWT (`[AdminOnly]`) | Consulta y actualiza datos de la organización (zona horaria bloqueada tras el primer marcaje). |
 | `POST` | `/auth/login` | Pública (rate limited) | Autenticación de administrador; emite JWT HS256 (15 min). |
 | `GET` | `/auth/me` | JWT (`[AdminOnly]`) | Identidad del administrador autenticado. |
 | `POST` | `/auth/password` | JWT (`[AdminOnly]`) | Cambio de contraseña; incrementa `tokenVersion` e invalida sesiones previas. |
@@ -141,7 +144,7 @@ Documentación interactiva disponible en **Swagger UI** ([http://localhost:3000/
 
 ## Seguridad y confiabilidad
 
-- **Mínimos privilegios en SQL Server:** la API se conecta con la cuenta limitada `school_app` (`SELECT, INSERT, UPDATE, DELETE, EXECUTE`), separada de `sa` (usado únicamente por el inicializador `db-init`).
+- **Mínimos privilegios en SQL Server:** la API se conecta con la cuenta limitada `presencia_app` (`SELECT, INSERT, UPDATE, DELETE, EXECUTE`), separada de `sa` (usado únicamente por el inicializador `db-init`).
 - **Privacidad biométrica:** nunca se almacenan imágenes dactilares; las plantillas y fotografías personales se cifran con `AES-256-GCM` y limpieza de memoria (`ZeroMemory`).
 - **Control de concurrencia:** transacciones `SERIALIZABLE`, secuencia SQL atómica para códigos `EMP-` y trigger inmutable que protege el código incluso fuera de la API.
 - **Protección perimetral:** validación estricta de DTOs (`JsonUnmappedMemberHandling.Disallow`), cabeceras de seguridad, CORS exacto, Rate Limiting nativo (`120/min` global, `5/min` en login) y manejo global de excepciones sin exponer trazas ni secretos.

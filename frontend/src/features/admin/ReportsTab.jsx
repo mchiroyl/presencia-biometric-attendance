@@ -229,7 +229,7 @@ export function ReportsTab({ token, timeZone }) {
           <table>
             <thead>
               <tr>
-                <th>Fecha escolar</th>
+                <th>Fecha operativa</th>
                 <th>Personas</th>
                 <th>Marcajes</th>
                 <th>Distribución de entradas</th>
@@ -253,9 +253,9 @@ export function ReportsTab({ token, timeZone }) {
                   const yPct = evaluated ? (day.lateCount * 100) / evaluated : 0;
                   const rPct = evaluated ? (day.veryLateCount * 100) / evaluated : 0;
                   return (
-                    <tr key={day.schoolDate}>
+                    <tr key={day.workDate}>
                       <td className="tabular">
-                        {new Intl.DateTimeFormat('es-GT', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day.schoolDate}T12:00:00Z`))}
+                        {new Intl.DateTimeFormat('es-GT', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day.workDate}T12:00:00Z`))}
                       </td>
                       <td className="tabular">{day.presentEmployees}</td>
                       <td className="tabular">{day.totalMarks}</td>

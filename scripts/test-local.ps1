@@ -45,8 +45,8 @@ try {
     $env:ASPNETCORE_URLS = 'http://127.0.0.1:3000'
     $env:ASPNETCORE_ENVIRONMENT = 'Testing'
     $env:MIN_MARK_INTERVAL_SECONDS = '30'
-    $apiFile = Join-Path $projectRoot 'backend/src/SchoolAttendance.Api/bin/Debug/net8.0/SchoolAttendance.Api.dll'
-    $processes.Add((Start-Process -FilePath $dotnetCommand -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend/src/SchoolAttendance.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $evidence 'backend-runtime.txt') -RedirectStandardError (Join-Path $evidence 'backend-runtime-error.txt')))
+    $apiFile = Join-Path $projectRoot 'backend/src/Presencia.Api/bin/Debug/net8.0/Presencia.Api.dll'
+    $processes.Add((Start-Process -FilePath $dotnetCommand -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend/src/Presencia.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $evidence 'backend-runtime.txt') -RedirectStandardError (Join-Path $evidence 'backend-runtime-error.txt')))
     $env:ALLOW_SIMULATION = $previousSimulation
     $env:ASPNETCORE_URLS = $previousUrls
     $env:ASPNETCORE_ENVIRONMENT = $previousEnv

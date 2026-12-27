@@ -4,7 +4,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $processFile = Join-Path $projectRoot 'docs/evidence/local-processes.json'
 if (!(Test-Path -LiteralPath $processFile)) { Write-Host 'No hay procesos registrados.'; return }
 $known = Get-Content -LiteralPath $processFile | ConvertFrom-Json
-$files = @{ api='backend/src/SchoolAttendance.Api/bin/Debug/net8.0/SchoolAttendance.Api.dll'; frontend='node_modules/vite/bin/vite.js'; bridge='bridge/bin/Debug/net8.0/SchoolBridge.dll' }
+$files = @{ api='backend/src/Presencia.Api/bin/Debug/net8.0/Presencia.Api.dll'; frontend='node_modules/vite/bin/vite.js'; bridge='bridge/bin/Debug/net8.0/SchoolBridge.dll' }
 foreach ($role in @('api','frontend','bridge')) {
     $processId = [int]$known.$role
     $running = Get-CimInstance Win32_Process -Filter "ProcessId=$processId"

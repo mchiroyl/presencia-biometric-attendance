@@ -1,15 +1,15 @@
 {
-  "name": "school-biometric-local",
+  "name": "presencia-biometric-attendance",
   "private": true,
   "workspaces": ["frontend"],
   "scripts": {
     "setup": "node scripts/setup-local.mjs",
-    "db:init": "node scripts/run-dotnet.mjs run --project backend/src/SchoolAttendance.Api/SchoolAttendance.Api.csproj -- --init-db",
-    "dev:backend": "node scripts/run-dotnet.mjs watch --project backend/src/SchoolAttendance.Api/SchoolAttendance.Api.csproj",
+    "db:init": "node scripts/run-dotnet.mjs run --project backend/src/Presencia.Api/Presencia.Api.csproj -- --init-db",
+    "dev:backend": "node scripts/run-dotnet.mjs watch --project backend/src/Presencia.Api/Presencia.Api.csproj",
     "dev:frontend": "npm run dev -w frontend",
-    "build": "node scripts/run-dotnet.mjs build backend/SchoolAttendance.sln && npm run build -w frontend",
-    "test": "node scripts/run-dotnet.mjs test backend/tests/SchoolAttendance.UnitTests/SchoolAttendance.UnitTests.csproj && npm test -w frontend",
-    "test:integration": "node scripts/run-dotnet.mjs test backend/tests/SchoolAttendance.IntegrationTests/SchoolAttendance.IntegrationTests.csproj",
+    "build": "node scripts/run-dotnet.mjs build backend/Presencia.sln && npm run build -w frontend",
+    "test": "node scripts/run-dotnet.mjs test backend/tests/Presencia.UnitTests/Presencia.UnitTests.csproj && npm test -w frontend",
+    "test:integration": "node scripts/run-dotnet.mjs test backend/tests/Presencia.IntegrationTests/Presencia.IntegrationTests.csproj",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

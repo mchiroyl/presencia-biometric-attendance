@@ -17,7 +17,7 @@ it('muestra KPIs, resumen por empleado y tendencia diaria desde los endpoints de
             employeeId: 'e1',
             code: 'EMP-000001',
             fullName: 'Carlos Mendoza',
-            position: 'Docente',
+            position: 'Operaciones',
             scheduledExit: '12:45',
             totalMarks: 10,
             entries: 5,
@@ -48,7 +48,7 @@ it('muestra KPIs, resumen por empleado y tendencia diaria desde los endpoints de
           punctualityRate: 80
         },
         days: [{
-          schoolDate: '2026-12-26',
+          workDate: '2026-12-26',
           presentEmployees: 1,
           totalMarks: 2,
           entries: 1,
@@ -67,7 +67,7 @@ it('muestra KPIs, resumen por empleado y tendencia diaria desde los endpoints de
 
   expect(await screen.findByText('80%')).toBeVisible();
   expect(await screen.findByText('Carlos Mendoza')).toBeVisible();
-  expect(screen.getByText('EMP-000001 · Docente')).toBeVisible();
+  expect(screen.getByText('EMP-000001 · Operaciones')).toBeVisible();
   expect(screen.getByText('1.2 min')).toBeVisible();
   expect(screen.getByText('1 / 0 / 0')).toBeVisible();
 

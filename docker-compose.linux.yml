@@ -23,7 +23,7 @@ services:
       BIOMETRIC_ENCRYPTION_KEY: ${BIOMETRIC_ENCRYPTION_KEY}
       DEVICE_ID: ${DEVICE_ID}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-      SCHOOL_TIMEZONE: ${SCHOOL_TIMEZONE}
+      APP_TIMEZONE: ${APP_TIMEZONE:-${SCHOOL_TIMEZONE:-America/Guatemala}}
     command: ['--init-db']
     depends_on:
       sqlserver:
@@ -50,7 +50,7 @@ services:
       BIOMETRIC_ENCRYPTION_KEY: ${BIOMETRIC_ENCRYPTION_KEY}
       DEVICE_ID: ${DEVICE_ID}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
-      SCHOOL_TIMEZONE: ${SCHOOL_TIMEZONE}
+      APP_TIMEZONE: ${APP_TIMEZONE:-${SCHOOL_TIMEZONE:-America/Guatemala}}
       MIN_MARK_INTERVAL_SECONDS: ${MIN_MARK_INTERVAL_SECONDS:-30}
       ALLOW_SIMULATION: 'false'
     ports: ['127.0.0.1:3000:3000']
@@ -58,7 +58,7 @@ services:
       db-init:
         condition: service_completed_successfully
     healthcheck:
-      test: ['CMD', 'dotnet', 'SchoolAttendance.Api.dll', '--healthcheck']
+      test: ['CMD', 'dotnet', 'Presencia.Api.dll', '--healthcheck']
       interval: 10s
       timeout: 5s
       retries: 12

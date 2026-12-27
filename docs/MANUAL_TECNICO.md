@@ -5,7 +5,7 @@ Referencia interna de implementación, seguridad, contenedores y licencias. Para
 ## Inyección de Dependencias y pipeline HTTP
 
 - **`AddApplication()`**: registra `IClock` como `Singleton`, validadores **FluentValidation** del ensamblado y los servicios de negocio (`AuthService`, `AdminService`, `AttendanceService`, `BiometricService`, `ReportService`) como `Scoped`.
-- **`AddInfrastructure()`**: registra `AppConfiguration`, `RuntimeSettings`, `IPasswordHasher`, `ICryptoService`, `IJwtTokenService` y `IPhotoNormalizer` como `Singleton`; `SchoolAttendanceDbContext` y los repositorios (`IHealthRepository`, `IAuthRepository`, `IAdminRepository`, `IAttendanceRepository`, `IBiometricRepository`, `IReportRepository`) como `Scoped`.
+- **`AddInfrastructure()`**: registra `AppConfiguration`, `RuntimeSettings`, `IPasswordHasher`, `ICryptoService`, `IJwtTokenService` y `IPhotoNormalizer` como `Singleton`; `PresenciaDbContext` y los repositorios (`IHealthRepository`, `IAuthRepository`, `IAdminRepository`, `IAttendanceRepository`, `IBiometricRepository`, `IReportRepository`) como `Scoped`.
 - **Middlewares personalizados**:
   - `GlobalExceptionMiddleware`: traduce `AppException`, errores JSON (`400`), `SqlException` `2601`/`2627` (`409`) y excepciones no controladas (`500` sin trazas sensibles) a `{ statusCode, message, traceId }`.
   - `SecurityHeadersMiddleware`: establece `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-site` y `Cache-Control: no-store`.
@@ -17,16 +17,17 @@ Referencia interna de implementación, seguridad, contenedores y licencias. Para
 
 ## EF Core 8, migraciones y errores de negocio T-SQL
 
-- **Trigger y `OUTPUT` en SQL Server**: `Employee` se mapea con `tb.HasTrigger("TR_employees_code_immutable")` en `SchoolAttendanceDbContext` para evitar conflictos con la cláusula `OUTPUT` de EF Core 8.
+- **Trigger y `OUTPUT` en SQL Server**: `Employee` se mapea con `tb.HasTrigger("TR_employees_code_immutable")` en `PresenciaDbContext` para evitar conflictos con la cláusula `OUTPUT` de EF Core 8.
 - **Lecturas sin tracking**: los listados, resúmenes y consultas administrativas usan `.AsNoTracking()` con proyecciones explícitas que nunca incluyen `passwordHash`, `encryptedPhoto` ni `encryptedFmd`.
-- **Ejecución de scripts embebidos**: las migraciones (`20261226000001_BaselineSchema` y `20261226000002_AddReportingStoredProceduresAndIndexes`) cargan los archivos de `Persistence/Sql/` mediante `SqlScriptLoader` y se aplican con `Database.MigrateAsync()` (`--init-db`).
+- **Ejecución de scripts embebidos**: las migraciones (`20261226000001_BaselineSchema`, `20261226000002_AddReportingStoredProceduresAndIndexes` y `20261226000003_RenameToEnterpriseDomain`) cargan los archivos de `Persistence/Sql/` mediante `SqlScriptLoader` y se aplican con `Database.MigrateAsync()` (`--init-db`).
+- **Compatibilidad de nombres en `.env`**: instalaciones nuevas usan `PresenciaAttendance`/`presencia_app`/`APP_TIMEZONE`; el inicializador acepta además el par legacy existente para migraciones sin pérdida de datos.
 - **Mapeo de errores de `dbo.usp_Attendance_RegisterMark`**:
   - `51010` — Empleado inactivo o consentimiento revocado → `403 Forbidden`.
   - `51011` — No existe huella registrada para este modo → `403 Forbidden`.
   - `51012` — `captureId` reutilizado para otra identidad/dispositivo → `409 Conflict`.
   - `51013` — Intervalo mínimo entre marcajes no cumplido → `409 Conflict`.
-- **Flags del binario `SchoolAttendance.Api.dll`**:
-  - `--init-db`: crea BD y login `school_app` (si faltan), aplica migraciones, otorga `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo` y siembra `school_config` / admin inicial.
+- **Flags del binario `Presencia.Api.dll`**:
+  - `--init-db`: crea BD y login de mínimos privilegios (`presencia_app`, si faltan), aplica migraciones, otorga `SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo` y siembra `organization_config` / admin inicial.
   - `--healthcheck`: consulta `http://127.0.0.1:3000/health` para el healthcheck nativo de Docker sin instalar `curl` ni `node`.
 
 ## Parámetros criptográficos y procesamiento de imágenes

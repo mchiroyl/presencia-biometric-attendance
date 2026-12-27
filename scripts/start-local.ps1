@@ -13,7 +13,7 @@ if (!(Test-Path -LiteralPath $dotnetPath)) { $dotnetPath = (Get-Command dotnet).
 $nodePath = (Get-Command node).Source
 & docker compose up -d --wait
 if ($LASTEXITCODE -ne 0) { throw 'SQL Server no disponible' }
-& $dotnetPath build backend/src/SchoolAttendance.Api/SchoolAttendance.Api.csproj
+& $dotnetPath build backend/src/Presencia.Api/Presencia.Api.csproj
 if ($LASTEXITCODE -ne 0) { throw 'Backend ASP.NET Core 8 no compilado' }
 $buildArguments = @('build','bridge/SchoolBridge.csproj')
 if ($DPUruNetPath) {
@@ -31,8 +31,8 @@ try {
     $env:ALLOW_SIMULATION = 'false'
     $env:ASPNETCORE_URLS = 'http://127.0.0.1:3000'
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
-    $apiFile = Join-Path $projectRoot 'backend/src/SchoolAttendance.Api/bin/Debug/net8.0/SchoolAttendance.Api.dll'
-    $api = Start-Process $dotnetPath -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend/src/SchoolAttendance.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logPath 'local-api.txt') -RedirectStandardError (Join-Path $logPath 'local-api-error.txt')
+    $apiFile = Join-Path $projectRoot 'backend/src/Presencia.Api/bin/Debug/net8.0/Presencia.Api.dll'
+    $api = Start-Process $dotnetPath -ArgumentList @("`"$apiFile`"") -WorkingDirectory (Join-Path $projectRoot 'backend/src/Presencia.Api') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logPath 'local-api.txt') -RedirectStandardError (Join-Path $logPath 'local-api-error.txt')
     $owned.Add($api)
     $env:ALLOW_SIMULATION = $previousSimulation
     $env:ASPNETCORE_URLS = $previousUrls

@@ -9,8 +9,8 @@ Actualizado el **26 de diciembre de 2026**. Stack vigente: **ASP.NET Core 8 Web 
 | Suite / Verificación | Herramienta | Resultado | Qué valida |
 |---|---|---|---|
 | Compilación solución `.NET 8` (Debug y Release) | `dotnet build` | **0 advertencias, 0 errores** | `Domain`, `Application`, `Infrastructure`, `Api`, `UnitTests`, `IntegrationTests` |
-| Unitarias backend `.NET 8` | `xUnit` (`SchoolAttendance.UnitTests`) | **21 / 21 PASSED** | `AES-256-GCM`, `scrypt`, `HMAC-SHA256`, `JWT`, `SchedulePolicy`, `AttendancePolicy`, `TemplateFormatValidator`, `SkiaSharp`, servicios con fakes DI |
-| Integración API + SQL Server 2022 | `xUnit` + `WebApplicationFactory` (`SchoolAttendance.IntegrationTests`) | **2 / 2 PASSED** | Ciclo completo (Auth, RBAC, CRUD empleados, trigger inmutable, `DeviceGuard`, 3 Stored Procedures, `school_app` sin `CREATE TABLE`) + `ConfigRaceTests` con bloqueo `TABLOCKX/HOLDLOCK` |
+| Unitarias backend `.NET 8` | `xUnit` (`Presencia.UnitTests`) | **21 / 21 PASSED** | `AES-256-GCM`, `scrypt`, `HMAC-SHA256`, `JWT`, `SchedulePolicy`, `AttendancePolicy`, `TemplateFormatValidator`, `SkiaSharp`, servicios con fakes DI |
+| Integración API + SQL Server 2022 | `xUnit` + `WebApplicationFactory` (`Presencia.IntegrationTests`) | **2 / 2 PASSED** | Ciclo completo (Auth, RBAC, CRUD empleados, trigger inmutable, `DeviceGuard`, 3 Stored Procedures, cuenta SQL limitada sin `CREATE TABLE`) + `ConfigRaceTests` con bloqueo `TABLOCKX/HOLDLOCK` |
 | Puente biométrico C# | `xUnit` (`Bridge.Tests`) | **17 / 17 PASSED** | Token/Origin WebSocket con `Fleck`, disponibilidad, firma `HMAC-SHA256`, lectura segura de `.env` |
 | Puente Linux seguridad | `Python unittest` (`bridge-linux/test_security.py`) | **3 / 3 PASSED** | Autorización de handshake y firma interoperable sin hardware |
 | Frontend unitarias | `Vitest` (`frontend/`) | **21 / 21 PASSED** | Protocolo, estado de dispositivo, formulario con foto obligatoria, semáforo, navegación admin y pestaña **Reportes** |
@@ -32,13 +32,13 @@ Consulte los comandos de compilación y pruebas en [README — Comandos de desar
 4. Alta con foto cifrada (`AES-256-GCM`), normalización (`SkiaSharp` → JPEG sin metadatos) y código `EMP-` generado por secuencia SQL.
 5. `GET /admin/employees/{id}/photo` exige JWT y no expone `encryptedPhoto` en listados.
 6. Modificación de `code` rechazada por API (`400`) y por trigger `dbo.TR_employees_code_immutable` en SQL directo.
-7. Permisos mínimos verificados: `school_app` tiene `CREATE TABLE = 0` y `INSERT = 1` (+ `EXECUTE` en esquema `dbo`).
+7. Permisos mínimos verificados: la cuenta de aplicación tiene `CREATE TABLE = 0` y `INSERT = 1` (+ `EXECUTE` en esquema `dbo`).
 8. Rutas `/device/*` exigen `X-Device-Token` y rechazan cabecera `Origin` (`401`).
 9. Enrolamiento con ticket JWT de uso único (`120 s`), preautorización y rechazo de reutilización (`409`); plantilla persistida cifrada.
 10. `dbo.usp_Attendance_RegisterMark`: bloqueo de simulación deshabilitada (`403`), firma inválida/antigua (`401`), `IN` inicial, reintento idempotente por `captureId`, conservación del snapshot de horario, `OUT` alternado, serialización de 2 capturas concurrentes e intervalo mínimo (`409`).
 11. `dbo.usp_Reports_AttendanceSummaryByEmployee` y `dbo.usp_Reports_DailyPunctualityTrend`: agregaciones verificadas con datos reales en SQL Server.
 12. Cambio de contraseña incrementa `tokenVersion` e invalida el JWT anterior; desactivar administrador invalida la nueva sesión; revocar consentimiento elimina la plantilla biométrica.
-13. `ConfigRaceTests`: crea una BD temporal nueva, ejecuta `Database.MigrateAsync()` aplicando los **5 archivos `.sql` embebidos**, reproduce bloqueo `TABLOCKX, HOLDLOCK` y verifica consistencia entre cambio de zona horaria inicial y primer marcaje.
+13. `ConfigRaceTests`: crea una BD temporal nueva, ejecuta `Database.MigrateAsync()` aplicando los **6 archivos `.sql` embebidos**, reproduce bloqueo `TABLOCKX, HOLDLOCK` y verifica consistencia entre cambio de zona horaria inicial y primer marcaje.
 
 ## Protocolo de aceptación física (pendiente con lector conectado)
 

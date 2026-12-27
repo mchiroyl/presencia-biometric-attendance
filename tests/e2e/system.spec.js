@@ -24,10 +24,10 @@ test.beforeAll(async ({ request }) => {
   expect(login.ok()).toBe(true);
   const session = await login.json();
   const headers = { Authorization: `Bearer ${session.accessToken}` };
-  const result = await request.get('http://127.0.0.1:3000/admin/employees?search=Docente%20E2E&limit=100', { headers });
+  const result = await request.get('http://127.0.0.1:3000/admin/employees?search=Colaborador%20E2E&limit=100', { headers });
   expect(result.ok()).toBe(true);
   for (const employee of (await result.json()).items) {
-    if (employee.active && /^Docente E2E [a-f0-9]{8}$/.test(employee.fullName)) {
+    if (employee.active && /^Colaborador E2E [a-f0-9]{8}$/.test(employee.fullName)) {
       await request.delete(`http://127.0.0.1:3000/admin/employees/${employee.id}`, { headers });
     }
   }
@@ -35,7 +35,7 @@ test.beforeAll(async ({ request }) => {
 
 test('administrador crea, enrola, consulta reportes y marca asistencia con API .NET 8 y puente C# en simulación', async ({ page, request }) => {
   const id = randomUUID().slice(0, 8);
-  const name = `Docente E2E ${id}`;
+  const name = `Colaborador E2E ${id}`;
   await page.goto('/#admin');
   await page.getByLabel('Correo electrónico').fill(credentials.email);
   await page.getByLabel('Contraseña', { exact: true }).fill(credentials.password);
@@ -47,7 +47,7 @@ test('administrador crea, enrola, consulta reportes y marca asistencia con API .
   await page.getByLabel(/Foto de medio cuerpo/).setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: tinyPng });
   await expect(page.getByAltText('Vista previa de la foto del empleado')).toBeVisible();
   await page.getByLabel('Nombre completo', { exact: true }).fill(name);
-  await page.getByLabel('Puesto', { exact: true }).fill('Docente');
+  await page.getByLabel('Puesto', { exact: true }).fill('Operaciones');
   await page.getByLabel('El empleado ha leído y firmado el consentimiento.').check();
   await page.getByLabel('Firma: nombre completo del firmante').fill(name);
   const createdResponse = page.waitForResponse(response => response.url().endsWith('/admin/employees') && response.request().method() === 'POST');

@@ -33,7 +33,7 @@ Un error informa captura incompleta, tiempo agotado, lector ocupado o huella dup
 
 En Kiosco confirme servidor en línea y lector disponible. Pulse Iniciar lectura y coloque el dedo registrado. Espere Entrada registrada o Salida registrada y su nombre. Retire el dedo y respete el intervalo mínimo configurado (30 segundos por defecto).
 
-Sin registros en el día escolar se marca IN; después de IN se marca OUT; después de OUT se marca IN. El siguiente día comienza nuevamente con IN. El servidor decide el día y la evaluación con la zona horaria del centro. No hay cola de marcajes sin conexión.
+Sin registros en la jornada operativa se marca IN; después de IN se marca OUT; después de OUT se marca IN. El siguiente día comienza nuevamente con IN. El servidor decide el día y la evaluación con la zona horaria de la organización. No hay cola de marcajes sin conexión.
 
 La lectura continua se puede activar y pausar desde el kiosco. Una desconexión la pausa; actívela nuevamente después de recuperar disponibilidad. No use los registros etiquetados Simulación como evidencia de asistencia real.
 
@@ -52,7 +52,7 @@ La lectura continua se puede activar y pausar desde el kiosco. Una desconexión 
 
 ## Consultar asistencia
 
-La pestaña **Asistencia** muestra movimiento y semáforo en columnas separadas, con motivo y minutos debajo. Los registros se agrupan por fecha escolar, con los más recientes primero. El encabezado cuenta solo los marcajes visibles en esa página; un mismo día puede continuar en la siguiente. Filtre por fecha o use la paginación. **Exportar página** descarga únicamente los registros visibles; el CSV incluye `Empleado`, `Código`, `Fecha`, `Hora UTC`, `Movimiento`, `Semáforo`, `Salida prevista`, `Minutos desviación` y `Modo`.
+La pestaña **Asistencia** muestra movimiento y semáforo en columnas separadas, con motivo y minutos debajo. Los registros se agrupan por fecha operativa, con los más recientes primero. El encabezado cuenta solo los marcajes visibles en esa página; un mismo día puede continuar en la siguiente. Filtre por fecha o use la paginación. **Exportar página** descarga únicamente los registros visibles; el CSV incluye `Empleado`, `Código`, `Fecha`, `Hora UTC`, `Movimiento`, `Semáforo`, `Salida prevista`, `Minutos desviación` y `Modo`.
 
 ## Reportes de puntualidad
 
@@ -61,7 +61,7 @@ La pestaña **Reportes** consulta directamente los procedimientos almacenados de
 1. Elija las fechas **Desde** y **Hasta**, o use los accesos rápidos **Últimos 7 días**, **Últimos 30 días** o **Mes actual**.
 2. Revise las cuatro tarjetas KPI: **Puntualidad en entrada (%)**, **Entradas a tiempo**, **Tarde / muy tarde** y **Salidas anticipadas**.
 3. Consulte la tabla **Resumen por empleado** (entradas, salidas, conteos por color del semáforo, salidas anticipadas y desviación promedio en minutos).
-4. Revise la sección **Tendencia diaria** con la barra visual de distribución de entradas por jornada escolar.
+4. Revise la sección **Tendencia diaria** con la barra visual de distribución de entradas por jornada laboral.
 5. Pulse **Exportar CSV** para descargar el resumen consolidado del período seleccionado.
 
 ## Lector y recuperación
